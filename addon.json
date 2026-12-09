@@ -6,7 +6,7 @@
   "icon": { "light": "icon.svg", "dark": "icon.svg" },
   "author": "페이퍼컴퍼니",
   "license": "MIT",
-  "repository": "https://github.com/the-papercompany/Pdaddon-rhwp-viewer",
+  "repository": "https://github.com/the-papercompany/PdAddon-rhwp-viewer",
   "api_version": 1,
   "entries": {
     "right_rail": { "icon": { "light": "icon.svg", "dark": "icon.svg" }, "label": "한글문서 뷰어" },
