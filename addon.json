@@ -1,0 +1,23 @@
+{
+  "id": "rhwp_viewer",
+  "name": "한글문서 뷰어",
+  "version": "0.0.1",
+  "description": "한컴오피스 없이 Paperdana에서 HWP, HWPX, HML 문서를 바로 열람합니다.",
+  "icon": { "light": "icon.svg", "dark": "icon.svg" },
+  "author": "페이퍼컴퍼니",
+  "license": "MIT",
+  "repository": "https://github.com/the-papercompany/Pdaddon-rhwp-viewer",
+  "api_version": 1,
+  "entries": {
+    "right_rail": { "icon": { "light": "icon.svg", "dark": "icon.svg" }, "label": "한글문서 뷰어" },
+    "workspace_page": {
+      "icon": { "light": "icon.svg", "dark": "icon.svg" },
+      "label": "한글문서 뷰어",
+      "layout": "canvas",
+      "launch_mode": "inspector_expand",
+      "toolbar": true,
+      "singleton": true
+    }
+  },
+  "has_settings": true
+}

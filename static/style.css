@@ -1,0 +1,766 @@
+/* 한글문서 뷰어 — 우측 인스펙터 + 중앙 풀 캔버스 뷰어 + 하단 플로팅 제어 바 + 설정 패널 */
+
+/* 상단 도킹바 container query (좁은 폭에서 툴바 라벨 축약) */
+.addon-page-pane.addon-rhwp_viewer .addon-page-top-bar {
+  container-type: inline-size;
+}
+
+/* 상단 도킹바: 버튼 슬롯은 잘리지 않게 고정, 긴 파일 제목만 말줄임표 양보 */
+.addon-page-pane.addon-rhwp_viewer .addon-page-bar-brand {
+  flex: 1 1 auto;
+  min-width: 56px;
+  max-width: min(440px, 52cqi);
+}
+
+.addon-page-pane.addon-rhwp_viewer .addon-page-bar-slot {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.addon-rhwp_viewer.ax-rhwp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 0 8px;
+  color: var(--text-main);
+}
+
+.addon-rhwp_viewer.ax-rhwp-stage {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-primary);
+  color: var(--text-main);
+  overflow: hidden;
+}
+
+.addon-rhwp_viewer.ax-rhwp-stage.is-dragover {
+  outline: 2px dashed var(--accent-blue);
+  outline-offset: -8px;
+}
+
+.ax-rhwp-viewport-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ax-rhwp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ax-rhwp-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ax-rhwp-section-title {
+  font-size: var(--font-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: -0.01em;
+}
+
+.ax-rhwp-dropzone {
+  border: 1.5px dashed var(--border-subtle);
+  border-radius: var(--radius-control-md);
+  padding: 12px 10px;
+  text-align: center;
+  cursor: pointer;
+  background: var(--surface-inset);
+  transition: border-color var(--duration-fast) ease, background-color var(--duration-fast) ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.ax-rhwp-dropzone:hover,
+.ax-rhwp-dropzone.is-dragover {
+  border-color: var(--accent-blue);
+  background: var(--chip-hover-bg);
+}
+
+.ax-rhwp-dropzone:focus-within {
+  outline: 2px solid var(--border-active);
+  outline-offset: 2px;
+}
+
+.ax-rhwp-dropzone-title {
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--text-bright);
+}
+
+.ax-rhwp-dropzone-sub {
+  font-size: var(--font-2xs);
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.ax-rhwp-field-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ax-rhwp-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-control-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--input-bg, var(--bg-primary));
+  color: var(--text-muted);
+}
+
+.ax-rhwp-search-wrap:focus-within {
+  border-color: var(--border-active);
+}
+
+.ax-rhwp-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-bright);
+  font-size: var(--font-xs);
+  font-weight: 400;
+}
+
+.ax-rhwp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ax-rhwp-item {
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: var(--radius-paper-md);
+  padding: 8px 9px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+}
+
+.ax-rhwp-item:hover {
+  background: var(--chip-hover-bg);
+}
+
+.ax-rhwp-item.is-selected-paper {
+  background: var(--surface-inset);
+}
+
+.ax-rhwp-item.is-active {
+  background: var(--accent-blue-soft);
+  border-color: var(--border-active);
+}
+
+.ax-rhwp-item-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ax-rhwp-ext {
+  flex: 0 0 auto;
+  font-size: var(--font-2xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: var(--radius-paper-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-control);
+  color: var(--text-main);
+}
+
+.ax-rhwp-selected-pill {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: var(--font-2xs);
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--radius-chip);
+  background: var(--accent-blue);
+  color: #ffffff;
+}
+
+.ax-rhwp-item-name {
+  font-size: var(--font-xs);
+  font-weight: 600;
+  color: var(--text-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ax-rhwp-item-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ax-rhwp-item-owner {
+  font-size: var(--font-2xs);
+  font-weight: 400;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.ax-rhwp-item-size {
+  flex: 0 0 auto;
+  font-size: var(--font-2xs);
+  font-weight: 400;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.ax-rhwp-empty-list {
+  font-size: var(--font-xs);
+  font-weight: 400;
+  color: var(--text-dim);
+  padding: 8px 2px;
+  line-height: 1.5;
+}
+
+.ax-rhwp-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 66px 24px 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ax-rhwp-placeholder {
+  margin: auto;
+  max-width: 440px;
+  width: 100%;
+  text-align: center;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.ax-rhwp-placeholder h4 {
+  margin: 0;
+  font-size: var(--font-lg);
+  font-weight: 600;
+  color: var(--text-bright);
+}
+
+.ax-rhwp-placeholder p {
+  margin: 0;
+  font-size: var(--font-sm);
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+.ax-rhwp-placeholder-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* 비밀번호 보호 문서 입력 폼 */
+.ax-rhwp-pwd-form {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.ax-rhwp-pwd-error {
+  font-size: var(--font-xs);
+  font-weight: 400;
+  color: var(--accent-red);
+  min-height: 1.2em;
+}
+
+.ax-rhwp-page-card {
+  background: #ffffff;
+  color: #111111;
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-paper-xs);
+  overflow: hidden;
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 투명 텍스트 레이어 span의 cqw 비례 폰트 크기 계산을 위해 페이지 카드에 inline-size 격리 */
+  container-type: inline-size;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ax-rhwp-page-card.is-rendered {
+  display: block;
+}
+
+.ax-rhwp-page-card > svg.ax-rhwp-page-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+
+/* 검색 하이라이트 전용 오버레이 SVG (본문 SVG와 분리해 다크 반전 필터 비영향) */
+.ax-rhwp-find-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* PDF.js 방식 투명 HTML 텍스트 선택 레이어: 빈 공간 드래그 점프 차단 */
+.ax-rhwp-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  z-index: 2;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+.ax-rhwp-text-layer > span {
+  position: absolute;
+  z-index: 1;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ax-rhwp-text-layer > span::selection {
+  background: rgba(var(--accent-blue-rgb), 0.28);
+  color: transparent;
+}
+
+.ax-rhwp-text-layer > br {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ax-rhwp-end-of-content {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ax-rhwp-text-layer.is-selecting .ax-rhwp-end-of-content {
+  top: 0;
+}
+
+/* 문서 용지 색감: 크림색 용지 (Solarized Light Base3 + multiply 블렌드) */
+.ax-rhwp-stage.is-tone-warm .ax-rhwp-page-card {
+  background: #fdf6e3;
+}
+
+.ax-rhwp-stage.is-tone-warm .ax-rhwp-page-card > svg.ax-rhwp-page-svg {
+  mix-blend-mode: multiply;
+}
+
+/* 문서 용지 색감: 어두운 반전 (내부 래스터 이미지는 재반전해 원색 보존) */
+.ax-rhwp-stage.is-tone-dark .ax-rhwp-page-card {
+  background: #1c1e22;
+}
+
+.ax-rhwp-stage.is-tone-dark .ax-rhwp-page-card > svg.ax-rhwp-page-svg {
+  filter: invert(0.88) hue-rotate(180deg);
+}
+
+.ax-rhwp-stage.is-tone-dark .ax-rhwp-page-card > svg.ax-rhwp-page-svg image {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+.ax-rhwp-page-skeleton {
+  font-size: var(--font-sm);
+  font-weight: 400;
+  color: var(--text-dim);
+  user-select: none;
+}
+
+.ax-rhwp-page-error {
+  padding: 24px;
+  font-size: var(--font-sm);
+  font-weight: 400;
+  color: var(--accent-red);
+}
+
+/* 문서 내 검색 플로팅 바 (Ctrl+F) — 하단 플로팅 제어 바 위 중앙 배치 */
+.ax-rhwp-find-bar {
+  position: absolute;
+  bottom: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  height: 36px;
+  padding: 0 6px 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-chip);
+  background: var(--capsule-bg, var(--bg-secondary));
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-floating-capsule);
+  max-width: calc(100% - 24px);
+}
+
+.ax-rhwp-viewport-wrap:has(.ax-rhwp-float-bar[hidden]) .ax-rhwp-find-bar {
+  bottom: 18px;
+}
+
+.ax-rhwp-find-ico {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.ax-rhwp-find-input {
+  width: 170px;
+  min-width: 90px;
+  height: 26px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-bright);
+  font-size: var(--font-xs);
+  font-weight: 400;
+}
+
+.ax-rhwp-find-count {
+  font-size: var(--font-2xs);
+  font-weight: 400;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.ax-rhwp-find-count.is-empty {
+  color: var(--accent-red);
+}
+
+.ax-rhwp-find-hl {
+  fill: rgba(var(--highlight-amber-rgb), 0.36);
+  pointer-events: none;
+}
+
+.ax-rhwp-find-hl.is-current {
+  fill: rgba(var(--highlight-amber-rgb), 0.58);
+  stroke: var(--warning-amber-solid);
+  stroke-width: 1.25;
+}
+
+/* 하단 플로팅 제어 바: 수평 스크롤바 위로 여유(18px), 기본 반투명 → 호버·포커스 시 선명 */
+.ax-rhwp-float-bar {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  height: 36px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--radius-chip);
+  background: var(--capsule-bg, var(--bg-secondary));
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-floating-capsule);
+  max-width: calc(100% - 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  opacity: 0.45;
+  will-change: opacity;
+  transition: opacity var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.ax-rhwp-float-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.ax-rhwp-float-bar:hover,
+.ax-rhwp-float-bar:focus-within {
+  opacity: 1;
+  box-shadow: var(--shadow-floating-capsule-hover);
+}
+
+.ax-rhwp-float-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease;
+}
+
+.ax-rhwp-float-btn:hover:not(:disabled) {
+  background: var(--chip-hover-bg);
+  color: var(--text-bright);
+}
+
+.ax-rhwp-float-btn.is-active {
+  background: var(--accent-blue-soft);
+  color: var(--accent-blue);
+}
+
+.ax-rhwp-float-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.ax-rhwp-float-meta-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-bright);
+  font-size: var(--font-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: var(--radius-chip);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color var(--duration-fast) ease;
+}
+
+.ax-rhwp-float-meta-btn:hover {
+  background: var(--chip-hover-bg);
+}
+
+.ax-rhwp-float-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border-subtle);
+  margin: 0 4px;
+  flex-shrink: 0;
+}
+
+.ax-rhwp-page-jump-input {
+  width: 48px;
+  height: 24px;
+  padding: 0 4px;
+  font-size: var(--font-xs);
+  font-weight: 400;
+  text-align: center;
+  border: 1px solid var(--border-active);
+  border-radius: var(--radius-control-sm);
+  background: var(--input-bg, var(--bg-primary));
+  color: var(--text-bright);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* 상단 도킹바 내부 툴바 — 1줄 고정 + 좁은 폭 자동 아이콘 축약 */
+.ax-rhwp-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.ax-rhwp-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: var(--radius-chip);
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease;
+}
+
+.ax-rhwp-dock-btn:hover:not(:disabled) {
+  background: var(--chip-hover-bg);
+  color: var(--text-bright);
+}
+
+.ax-rhwp-dock-btn.is-active {
+  background: var(--accent-blue-soft);
+  color: var(--accent-blue);
+}
+
+.ax-rhwp-dock-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+@container (max-width: 620px) {
+  .ax-rhwp-btn-label {
+    display: none;
+  }
+  .ax-rhwp-dock-btn {
+    padding: 0 7px;
+  }
+}
+
+.ax-rhwp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--radius-control-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-control);
+  color: var(--text-bright);
+  font-size: var(--font-xs);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+}
+
+.ax-rhwp-btn:hover:not(:disabled) {
+  background: var(--chip-hover-bg);
+}
+
+.ax-rhwp-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.ax-rhwp-btn.is-primary {
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: #ffffff;
+}
+
+.ax-rhwp-btn.is-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.ax-rhwp-btn-icon {
+  width: 28px;
+  padding: 0;
+}
+
+.ax-rhwp-text-drawer {
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-secondary);
+  padding: 10px 14px;
+  max-height: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ax-rhwp-text-drawer textarea {
+  width: 100%;
+  flex: 1 1 150px;
+  min-height: 120px;
+  resize: vertical;
+  font-family: inherit;
+  font-size: var(--font-xs);
+  font-weight: 400;
+  line-height: 1.5;
+  padding: 8px;
+  border-radius: var(--radius-control-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--input-bg, var(--bg-primary));
+  color: var(--text-bright);
+}
+
+.ax-rhwp-settings .ax-rhwp-switch-cell {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 키보드 포커스 접근성 링 */
+.ax-rhwp-item:focus-visible,
+.ax-rhwp-float-btn:focus-visible,
+.ax-rhwp-float-meta-btn:focus-visible,
+.ax-rhwp-dock-btn:focus-visible,
+.ax-rhwp-btn:focus-visible,
+.ax-rhwp-page-jump-input:focus-visible {
+  outline: 2px solid var(--border-active);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ax-rhwp-dropzone,
+  .ax-rhwp-item,
+  .ax-rhwp-float-bar,
+  .ax-rhwp-float-btn,
+  .ax-rhwp-float-meta-btn,
+  .ax-rhwp-dock-btn,
+  .ax-rhwp-btn {
+    transition: none;
+  }
+}
