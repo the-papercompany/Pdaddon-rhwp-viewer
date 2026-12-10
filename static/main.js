@@ -78,7 +78,10 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
     stageEl: null,
     attachments: [],
     loadingList: false,
+    loadingDocName: '',
     filterQuery: '',
+    filterExt: 'all',     // 'all' | 'hwpx' | 'hwp' | 'hml'
+    sortBy: 'updated',    // 'updated' | 'name' | 'size'
     selectedPaperIds: new Set(),
     activeAttachmentKey: '',
     // 현재 열린 문서
@@ -240,7 +243,9 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
     if (!nameEl) return;
     const label = (st.doc && st.docName)
       ? st.docName
-      : (st.pendingPasswordDoc && st.pendingPasswordDoc.name ? st.pendingPasswordDoc.name : DEFAULT_APP_TITLE);
+      : (st.loadingDocName
+        ? st.loadingDocName
+        : (st.pendingPasswordDoc && st.pendingPasswordDoc.name ? st.pendingPasswordDoc.name : DEFAULT_APP_TITLE));
     nameEl.textContent = label;
     nameEl.removeAttribute('data-tooltip');
     nameEl.removeAttribute('title');
@@ -534,10 +539,11 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
     };
   }
 
-  async function ensureWasm() {
+  async function ensureWasm(opts) {
     if (wasmMod) return wasmMod;
     if (wasmInitPromise) return wasmInitPromise;
-    if (pageAlive()) st.pageCtx.setBusy(true);
+    const silent = !!(opts && opts.silent);
+    if (!silent && pageAlive()) st.pageCtx.setBusy(true);
     wasmInitPromise = (async () => {
       ensureMeasureTextWidth();
       const mod = await import(ASSET_URLS.js);
@@ -548,7 +554,7 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
       wasmInitPromise = null;
       throw err;
     }).finally(() => {
-      if (pageAlive()) st.pageCtx.setBusy(false);
+      if (!silent && pageAlive()) st.pageCtx.setBusy(false);
     });
     return wasmInitPromise;
   }
@@ -1698,6 +1704,27 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
     });
   }
 
+  function renderLoadingOverlay() {
+    if (!st.stageEl) return;
+    const ov = st.stageEl.querySelector('[data-rhwp-loading-overlay]');
+    if (!ov) return;
+    if (st.loadingDocName && st.doc) {
+      const stageNote = wasmMod ? '' : '<div class="ax-rhwp-loading-desc">한글 렌더링 엔진 준비 중… (최초 1회)</div>';
+      ov.hidden = false;
+      ov.innerHTML = `
+        <div class="ax-rhwp-loading-card">
+          <div class="ax-rhwp-spinner" aria-hidden="true"></div>
+          <div class="ax-rhwp-loading-title">문서 여는 중…</div>
+          <div class="ax-rhwp-loading-desc">${esc(st.loadingDocName)}</div>
+          ${stageNote}
+        </div>
+      `;
+    } else {
+      ov.hidden = true;
+      ov.innerHTML = '';
+    }
+  }
+
   function renderPages() {
     if (!st.stageEl) return;
     const viewport = st.stageEl.querySelector('[data-rhwp-viewport]');
@@ -1705,6 +1732,25 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
 
     disconnectPageObserver();
     st.renderedPageIndices.clear();
+
+    if (!st.doc && st.loadingDocName) {
+      const stageNote = wasmMod
+        ? `<p>${esc(st.loadingDocName)}</p>`
+        : `<p>${esc(st.loadingDocName)}<br><small>한글 렌더링 엔진을 초기화하고 있습니다… (최초 1회)</small></p>`;
+      viewport.innerHTML = `
+        <div class="ax-rhwp-placeholder">
+          <div class="ax-rhwp-spinner" aria-hidden="true"></div>
+          <h4>문서 여는 중…</h4>
+          ${stageNote}
+        </div>
+      `;
+      syncTopBarTitle();
+      renderToolbar();
+      renderFindBar();
+      renderFloatingControlBar();
+      renderLoadingOverlay();
+      return;
+    }
 
     if (!st.doc && st.pendingPasswordDoc) {
       renderPasswordPrompt(viewport);
@@ -1797,6 +1843,7 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
     renderToolbar();
     renderFindBar();
     renderFloatingControlBar();
+    renderLoadingOverlay();
   }
 
   function applyZoom(nextZoom) {
@@ -1860,6 +1907,7 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
         const errText = String(err && err.message ? err.message : err || '');
         const wrongPwd = typeof o.password === 'string';
         freeCurrentDoc();
+        st.loadingDocName = '';
         st.activeAttachmentKey = o.attachmentKey || '';
         st.pendingPasswordDoc = {
           bytes: u8,
@@ -1888,6 +1936,7 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
     }
 
     freeCurrentDoc();
+    st.loadingDocName = '';
     st.docName = name || 'document.hwpx';
     st.docSourceMeta = meta || '';
     st.docPaperId = o.paperId || null;
@@ -1933,16 +1982,29 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
     const seq = ++docLoadSeq;
     const attKey = `${item.kind}:${item.id}`;
     st.activeAttachmentKey = attKey;
+    st.loadingDocName = item.name || 'document.hwpx';
     renderInspectorList();
+    if (pageAlive()) {
+      if (!st.doc) renderPages();
+      else renderLoadingOverlay();
+    }
     await ensureViewerTabOpen();
     if (seq !== docLoadSeq || !pageAlive()) return;
+    if (!st.doc) renderPages();
+    else renderLoadingOverlay();
+    st.pageCtx.setTitle(st.loadingDocName, '');
 
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     activeFetchAbort = controller;
     if (pageAlive()) st.pageCtx.setBusy(true);
     try {
       const fetchOpts = controller ? { signal: controller.signal } : undefined;
-      const res = await api.fetch(`/attachments/${item.kind}/${item.id}/raw`, fetchOpts);
+      const [res] = await Promise.all([
+        api.fetch(`/attachments/${item.kind}/${item.id}/raw`, fetchOpts),
+        ensureWasm({ silent: true }),
+        loadPrefs(),
+        ensureWebFontsReady(),
+      ]);
       if (seq !== docLoadSeq) return;
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -1958,10 +2020,22 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
     } catch (e) {
       if (e && e.name === 'AbortError') return;
       if (seq !== docLoadSeq) return;
+      st.loadingDocName = '';
+      if (!st.doc) {
+        st.activeAttachmentKey = '';
+        renderPages();
+        renderInspectorList();
+      } else {
+        renderLoadingOverlay();
+      }
       api.toast(`문서를 열지 못했습니다: ${e.message || e}`, 'error');
     } finally {
       if (activeFetchAbort === controller) activeFetchAbort = null;
-      if (seq === docLoadSeq && pageAlive()) st.pageCtx.setBusy(false);
+      if (seq === docLoadSeq) {
+        st.loadingDocName = '';
+        renderLoadingOverlay();
+        if (pageAlive()) st.pageCtx.setBusy(false);
+      }
     }
   }
 
@@ -1975,12 +2049,25 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
     abortPendingFetch();
     const seq = ++docLoadSeq;
     st.activeAttachmentKey = '';
+    st.loadingDocName = file.name || 'document.hwpx';
     renderInspectorList();
+    if (pageAlive()) {
+      if (!st.doc) renderPages();
+      else renderLoadingOverlay();
+    }
     await ensureViewerTabOpen();
     if (seq !== docLoadSeq || !pageAlive()) return;
+    if (!st.doc) renderPages();
+    else renderLoadingOverlay();
+    st.pageCtx.setTitle(st.loadingDocName, '');
     if (pageAlive()) st.pageCtx.setBusy(true);
     try {
-      const buf = await file.arrayBuffer();
+      const [buf] = await Promise.all([
+        file.arrayBuffer(),
+        ensureWasm({ silent: true }),
+        loadPrefs(),
+        ensureWebFontsReady(),
+      ]);
       if (seq !== docLoadSeq) return;
       await openHwpBytes(new Uint8Array(buf), file.name, '로컬 파일', {
         attachmentKey: '',
@@ -1988,9 +2075,16 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
       });
     } catch (e) {
       if (seq !== docLoadSeq) return;
+      st.loadingDocName = '';
+      if (!st.doc) renderPages();
+      else renderLoadingOverlay();
       api.toast(`로컬 파일 열기 실패: ${e.message || e}`, 'error');
     } finally {
-      if (seq === docLoadSeq && pageAlive()) st.pageCtx.setBusy(false);
+      if (seq === docLoadSeq) {
+        st.loadingDocName = '';
+        renderLoadingOverlay();
+        if (pageAlive()) st.pageCtx.setBusy(false);
+      }
     }
   }
 
@@ -2088,6 +2182,7 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
         <div class="ax-rhwp-viewport-wrap">
           <div class="ax-rhwp-find-bar" data-rhwp-find-bar role="search" aria-label="문서 내 검색" hidden></div>
           <div class="ax-rhwp-viewport" data-rhwp-viewport></div>
+          <div class="ax-rhwp-loading-overlay" data-rhwp-loading-overlay hidden></div>
           <div class="ax-rhwp-float-bar" data-rhwp-float-bar role="toolbar" aria-label="문서 탐색 및 확대 축소" hidden></div>
         </div>
         <div data-rhwp-text-slot></div>
@@ -2172,6 +2267,7 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
   // ── 우측 인스펙터 패널 ────────────────────────────────────────────────────
   function getFilteredSortedAttachments() {
     const q = String(st.filterQuery || '').trim().toLowerCase();
+    const extFilter = st.filterExt || 'all';
     const list = st.attachments
       .map((item, rawIdx) => ({
         item,
@@ -2179,6 +2275,7 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
         isSelectedOwner: !!(item.paper_id && st.selectedPaperIds.has(Number(item.paper_id))),
       }))
       .filter(({ item }) => {
+        if (extFilter !== 'all' && String(item.ext || '').toLowerCase() !== extFilter) return false;
         if (!q) return true;
         return (
           String(item.name || '').toLowerCase().includes(q) ||
@@ -2189,6 +2286,14 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
 
     list.sort((a, b) => {
       if (a.isSelectedOwner !== b.isSelectedOwner) return a.isSelectedOwner ? -1 : 1;
+      if (st.sortBy === 'name') {
+        return String(a.item.name || '').localeCompare(String(b.item.name || ''), 'ko');
+      }
+      if (st.sortBy === 'size') {
+        return Number(b.item.file_size || 0) - Number(a.item.file_size || 0);
+      }
+      const timeCmp = String(b.item.updated_at || '').localeCompare(String(a.item.updated_at || ''));
+      if (timeCmp !== 0) return timeCmp;
       return a.rawIdx - b.rawIdx;
     });
     return list;
@@ -2200,11 +2305,15 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
     const countEl = inspHost.querySelector('[data-rhwp-att-count]');
     if (!listEl) return;
 
+    const visible = getFilteredSortedAttachments();
     if (countEl) {
-      countEl.textContent = st.attachments.length ? `(${st.attachments.length})` : '';
+      const isFiltered = !!String(st.filterQuery || '').trim() || (st.filterExt && st.filterExt !== 'all');
+      countEl.textContent = isFiltered
+        ? `${visible.length}/${st.attachments.length}`
+        : String(st.attachments.length);
     }
 
-    if (st.loadingList) {
+    if (st.loadingList && !st.attachments.length) {
       listEl.innerHTML = '<div class="ax-rhwp-empty-list">첨부문서 목록 불러오는 중…</div>';
       return;
     }
@@ -2212,27 +2321,29 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
       listEl.innerHTML = '<div class="ax-rhwp-empty-list">서재에 첨부된 한글 문서가 없습니다.</div>';
       return;
     }
-
-    const visible = getFilteredSortedAttachments();
     if (!visible.length) {
-      listEl.innerHTML = '<div class="ax-rhwp-empty-list">검색어와 일치하는 한글 첨부문서가 없습니다.</div>';
+      listEl.innerHTML = '<div class="ax-rhwp-empty-list">조건과 일치하는 한글 첨부문서가 없습니다.</div>';
       return;
     }
 
     listEl.innerHTML = visible.map(({ item: it, rawIdx, isSelectedOwner }) => {
       const key = `${it.kind}:${it.id}`;
+      const isActive = key === st.activeAttachmentKey;
       const cls = [
         'ax-rhwp-item',
-        key === st.activeAttachmentKey ? 'is-active' : '',
+        isActive ? 'is-active' : '',
         isSelectedOwner ? 'is-selected-paper' : '',
       ].filter(Boolean).join(' ');
       const sizeStr = it.file_size ? formatBytes(it.file_size) : '';
+      const pill = isActive
+        ? '<span class="ax-rhwp-selected-pill">열람 중</span>'
+        : (isSelectedOwner ? '<span class="ax-rhwp-selected-pill">선택됨</span>' : '');
       return `
         <button type="button" class="${cls}" data-rhwp-att-idx="${rawIdx}">
           <div class="ax-rhwp-item-top">
             <span class="ax-rhwp-ext">${esc(it.ext)}</span>
             <span class="ax-rhwp-item-name">${esc(it.name)}</span>
-            ${isSelectedOwner ? '<span class="ax-rhwp-selected-pill">선택됨</span>' : ''}
+            ${pill}
           </div>
           <div class="ax-rhwp-item-meta-row">
             <span class="ax-rhwp-item-owner">${esc(it.owner_title)}</span>
@@ -2270,12 +2381,29 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
 
         <div class="ax-rhwp-section">
           <div class="ax-rhwp-section-head">
-            <span class="ax-rhwp-section-title">서재 한글 첨부문서 <span data-rhwp-att-count></span></span>
-            <button type="button" class="ax-rhwp-btn ax-rhwp-btn-icon" data-rhwp-refresh data-tooltip="목록 새로고침" aria-label="목록 새로고침">${api.icon('refresh-cw', 13)}</button>
+            <span class="ax-rhwp-section-title">서재 첨부문서</span>
+            <div class="ax-rhwp-field-row">
+              <span class="ax-rhwp-count-badge" data-rhwp-att-count>0</span>
+              <button type="button" class="ax-rhwp-btn ax-rhwp-btn-icon" data-rhwp-refresh data-tooltip="목록 새로고침" aria-label="목록 새로고침">${api.icon('refresh-cw', 13)}</button>
+            </div>
           </div>
           <div class="ax-rhwp-search-wrap">
             ${api.icon('search', 13)}
-            <input type="search" class="ax-rhwp-search-input" data-rhwp-filter value="${esc(st.filterQuery)}" placeholder="파일명 또는 논문 제목 검색" aria-label="첨부문서 검색">
+            <input type="search" class="ax-rhwp-search-input" data-rhwp-filter value="${esc(st.filterQuery)}" placeholder="파일명, 논문, 컬렉션 검색…" aria-label="첨부문서 검색">
+            <button type="button" class="ax-rhwp-search-clear" data-rhwp-filter-clear aria-label="검색어 지우기" ${st.filterQuery ? '' : 'hidden'}>${api.icon('x', 12)}</button>
+          </div>
+          <div class="ax-rhwp-filter-row">
+            <div class="ax-rhwp-chip-group" role="group" aria-label="형식 필터">
+              <button type="button" class="ax-rhwp-chip ${st.filterExt === 'all' ? 'is-active' : ''}" data-rhwp-ext-filter="all">전체</button>
+              <button type="button" class="ax-rhwp-chip ${st.filterExt === 'hwpx' ? 'is-active' : ''}" data-rhwp-ext-filter="hwpx">HWPX</button>
+              <button type="button" class="ax-rhwp-chip ${st.filterExt === 'hwp' ? 'is-active' : ''}" data-rhwp-ext-filter="hwp">HWP</button>
+              <button type="button" class="ax-rhwp-chip ${st.filterExt === 'hml' ? 'is-active' : ''}" data-rhwp-ext-filter="hml">HML</button>
+            </div>
+            <select class="ax-rhwp-sort-select" data-rhwp-sort aria-label="정렬 기준">
+              <option value="updated" ${st.sortBy === 'updated' ? 'selected' : ''}>최근 수정순</option>
+              <option value="name" ${st.sortBy === 'name' ? 'selected' : ''}>이름순</option>
+              <option value="size" ${st.sortBy === 'size' ? 'selected' : ''}>크기순</option>
+            </select>
           </div>
           <div class="ax-rhwp-list" data-rhwp-att-list></div>
         </div>
@@ -2314,8 +2442,33 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
         if (f) openLocalFile(f);
       });
     }
-    el.querySelector('[data-rhwp-filter]')?.addEventListener('input', (e) => {
+    const filterInput = el.querySelector('[data-rhwp-filter]');
+    const clearBtn = el.querySelector('[data-rhwp-filter-clear]');
+    filterInput?.addEventListener('input', (e) => {
       st.filterQuery = e.target.value;
+      if (clearBtn) clearBtn.hidden = !st.filterQuery;
+      renderInspectorList();
+    });
+    clearBtn?.addEventListener('click', () => {
+      st.filterQuery = '';
+      if (filterInput) {
+        filterInput.value = '';
+        filterInput.focus();
+      }
+      clearBtn.hidden = true;
+      renderInspectorList();
+    });
+    el.querySelectorAll('[data-rhwp-ext-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        st.filterExt = btn.dataset.rhwpExtFilter || 'all';
+        el.querySelectorAll('[data-rhwp-ext-filter]').forEach((b) => {
+          b.classList.toggle('is-active', b.dataset.rhwpExtFilter === st.filterExt);
+        });
+        renderInspectorList();
+      });
+    });
+    el.querySelector('[data-rhwp-sort]')?.addEventListener('change', (e) => {
+      st.sortBy = e.target.value || 'updated';
       renderInspectorList();
     });
     el.querySelector('[data-rhwp-refresh]')?.addEventListener('click', fetchAttachments);
@@ -2345,6 +2498,11 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
       },
     });
     fetchAttachments();
+    if (!wasmMod && !wasmInitPromise) {
+      setTimeout(() => {
+        ensureWasm({ silent: true }).catch(() => {});
+      }, 150);
+    }
   }
 
   // ── 설정 패널 (Paperdana 표준 설정 행 계승 · 기기별 localStorage 저장) ──────
@@ -2513,6 +2671,7 @@ Paperdana.addons.define('rhwp_viewer', (api) => {
       },
       onClose() {
         st.pageActive = false;
+        st.loadingDocName = '';
         abortPendingFetch();
         docLoadSeq++;
         removeKeyListener();
