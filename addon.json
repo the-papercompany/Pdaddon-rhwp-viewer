@@ -1,7 +1,7 @@
 {
   "id": "rhwp_viewer",
   "name": "한글문서 뷰어",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "페이퍼다나 앱에서 한컴오피스 한글 문서(.hwp, .hwpx, .hml)를 열람합니다.",
   "categories": ["reading"],
   "icon": { "light": "icon.svg", "dark": "icon.svg" },
