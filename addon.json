@@ -1,8 +1,8 @@
 {
   "id": "rhwp_viewer",
   "name": "한글문서 뷰어",
-  "version": "0.0.2",
-  "description": "한컴오피스 없이 Paperdana에서 HWP, HWPX, HML 문서를 바로 열람합니다.",
+  "version": "0.0.3",
+  "description": "페이퍼다나 앱에서 한컴오피스 한글 문서(.hwp, .hwpx, .hml)를 열람합니다.",
   "categories": ["reading"],
   "icon": { "light": "icon.svg", "dark": "icon.svg" },
   "author": "페이퍼컴퍼니",
